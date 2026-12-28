@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include <bit>
 #include <array>
 #include <cmath>
 #include <cstdlib>
@@ -46,7 +47,7 @@ std::vector<float> render(int blockSize, int main, int side, int out, int mode, 
     set(p, "mainOffset", offsetA);
     set(p, "sidechainOffset", offsetB);
     p.prepareToPlay(48000, blockSize);
-    require(p.getLatencySamples() > 0 && p.getTailLengthSeconds() == 0, "Fixed oversampling latency must be reported with no tail");
+    require(p.getLatencySamples() > 0 && std::fpclassify(p.getTailLengthSeconds()) == FP_ZERO, "Fixed oversampling latency must be reported with no tail");
     std::vector<float> result;
     juce::MidiBuffer midi;
     for (int start = 0; start < 257; start += blockSize)
@@ -283,7 +284,8 @@ int main()
         tiny.setSample(1, 0, 1.0e-9f);
         quiet.processBlock(tiny, midi);
     }
-    require(tiny.getSample(0, 0) == 0.5e-9f && tiny.getSample(1, 0) == 0.5e-9f,
+    const auto bits = [](float x) { return std::bit_cast<std::uint32_t>(x); };
+    require(bits(tiny.getSample(0, 0)) == bits(0.5e-9f) && bits(tiny.getSample(1, 0)) == bits(0.5e-9f),
             "Tiny products must survive full-wet mixing exactly, including aliased output");
 
     DistMultiplyProcessor p;
@@ -292,9 +294,9 @@ int main()
     near(p.parameters.getRawParameterValue("dcBlock")->load(), 15, "Default DC block must be 15 Hz");
     near(p.parameters.getRawParameterValue("mainOffset")->load(), 0, "Default main offset must be zero");
     near(p.parameters.getRawParameterValue("sidechainOffset")->load(), 0, "Default sidechain offset must be zero");
-    require(p.parameters.getRawParameterValue("mode")->load() == 0, "Default Mode must be L/R");
-    require(p.parameters.getRawParameterValue("gain")->load() == 1, "Default Gain must be 1x");
-    require(p.parameters.getRawParameterValue("mix")->load() == 100, "Default Mix must be 100%");
+    require(bits(p.parameters.getRawParameterValue("mode")->load()) == bits(0.0f), "Default Mode must be L/R");
+    require(bits(p.parameters.getRawParameterValue("gain")->load()) == bits(1.0f), "Default Gain must be 1x");
+    require(bits(p.parameters.getRawParameterValue("mix")->load()) == bits(100.0f), "Default Mix must be 100%");
     for (int bus : {0, 1})
     {
         auto buses = p.getBusesLayout();
@@ -316,7 +318,7 @@ int main()
     DistMultiplyProcessor restored;
     restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
     for (const char* id : {"mode", "gain", "mix", "oversampling", "dcBlock", "mainOffset", "sidechainOffset"})
-        require(p.parameters.getRawParameterValue(id)->load() == restored.parameters.getRawParameterValue(id)->load(),
+        require(bits(p.parameters.getRawParameterValue(id)->load()) == bits(restored.parameters.getRawParameterValue(id)->load()),
                 "All parameters must round-trip through host state");
     const char invalid[] = "invalid state";
     restored.setStateInformation(invalid, sizeof(invalid));

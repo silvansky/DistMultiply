@@ -90,6 +90,7 @@ void DistMultiplyProcessor::reset()
 
 void DistMultiplyProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+    KIT_TRACE_BLOCK(buffer.getNumSamples(), oversampling->load(std::memory_order_relaxed));
     juce::ScopedNoDenormals noDenormals;
     midi.clear();
     auto input = getBusBuffer(buffer, true, 0);

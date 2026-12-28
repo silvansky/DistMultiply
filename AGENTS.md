@@ -58,6 +58,7 @@ CMake 3.22+ fetches pinned JUCE. To reuse a local checkout, pass
 `-DJUCE_SOURCE_DIR=/path/to/JUCE` at configure time. Keep local paths out of Git.
 
 ```sh
+git submodule update --init --recursive
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build --config Release --parallel 6
 ctest --test-dir build -C Release --output-on-failure
@@ -108,3 +109,26 @@ For the macOS standalone, open and close the window without starting hardware au
 Update `README.md` when controls, routing, targets or build commands change.
 
 Preserve `LICENSE.txt` and the DistInterleave/VarispeedDelay attribution.
+
+## PluginKit verification
+
+Read [PluginKit instructions](libs/PluginKit/AGENTS.md) before changing the shared
+helpers. Update the gitlink only after publishing and verifying a shared revision.
+Review `tests/parameters.txt` against the previous host contract before changing it.
+Running `ContractTests` without arguments prints the current schema. Keep positional Shot arguments and the device-free Standalone smoke test.
+
+Run from the root with a single-config Release build. The Python check runs CTest,
+checks the required test names and exercises valid and invalid Shot commands.
+
+```sh
+git submodule update --init --recursive
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build --config Release --parallel 4
+cmake --build build --config Release --target DistMultiplyShot
+python3 libs/PluginKit/scripts/check.py DistMultiply contract processor standalone --size 780 390 --scenario "mono --layout 1:2:2" --scenario "help --hover 756,375" --scenario "oversampling --param oversampling=2"
+```
+
+Review `build/shots/` and report skipped AU checks (exit 77). The allocation
+counter covers C++ new and aligned new on the processing thread. Review direct
+C allocations, frees, locks, I/O and long copies separately. Debug tracing uses
+a bounded audio queue drained by the message thread. Release omits the trace.
