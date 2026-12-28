@@ -128,7 +128,9 @@ cmake --build build --config Release --target DistMultiplyShot
 python3 libs/PluginKit/scripts/check.py DistMultiply contract processor standalone --size 780 390 --scenario "mono --layout 1:2:2" --scenario "help --hover 756,375" --scenario "oversampling --param oversampling=2"
 ```
 
-Review `build/shots/` and report skipped AU checks (exit 77). The allocation
-counter covers C++ new and aligned new on the processing thread. Review direct
-C allocations, frees, locks, I/O and long copies separately. Debug tracing uses
+Review `build/shots/` and report skipped AU checks (exit 77). The contract
+test checks ordinary and aligned C++ new/delete on the processing thread.
+On macOS it also checks malloc, calloc, realloc and free via a test-only library.
+Check locks, I/O and long copies separately. Shot supports standalone
+`--check-timers` on macOS and Windows. The check script verifies timer delivery. Debug tracing uses
 a bounded audio queue drained by the message thread. Release omits the trace.

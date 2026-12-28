@@ -45,7 +45,7 @@ int main(int argc, char** argv)
                     const auto channels = bus == 0 ? main : (bus == 1 ? side : output);
                     const auto scope = bus == 2 ? kAudioUnitScope_Output : kAudioUnitScope_Input;
                     AudioStreamBasicDescription format {48000, kAudioFormatLinearPCM,
-                        kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved,
+                        static_cast<AudioFormatFlags>(kAudioFormatFlagsNativeFloatPacked) | kAudioFormatFlagIsNonInterleaved,
                         sizeof(float), 1, sizeof(float), channels, 32, 0};
                     check(AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, scope,
                           bus == 2 ? 0 : bus, &format, sizeof(format)), "Set bus format");
