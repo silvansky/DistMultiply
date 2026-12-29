@@ -113,12 +113,13 @@ std::vector<float> renderAutomation(int blockSize)
 }
 
 std::vector<float> renderFiltered(int blockSize, int selection, bool automate = false,
-                                  int main = 2, int side = 2, int out = 2, int mode = 1)
+                                  int main = 2, int side = 2, int out = 2, int mode = 1, float mix = 100.0f)
 {
     DistMultiplyProcessor p;
     layout(p, main, side, out);
     set(p, "mode", static_cast<float>(mode));
     set(p, "oversampling", static_cast<float>(selection));
+    set(p, "mix", mix);
     set(p, "mainOffset", 0.2f);
     set(p, "sidechainOffset", -0.3f);
     p.prepareToPlay(48000, 63); // Exercise blocks larger than the advertised maximum.
@@ -143,6 +144,34 @@ std::vector<float> renderFiltered(int blockSize, int selection, bool automate = 
             for (int c = 0; c < out; ++c) result.push_back(block.getSample(c, i));
     }
     return result;
+}
+
+void testFilteredMix()
+{
+    for (int selection : {0, 1, 2})
+        for (int mode : {0, 1})
+        {
+            // Exercise L/R and mono main with sidechain L aliasing output R.
+            const int main = mode == 0 ? 2 : 1;
+            const auto dry = renderFiltered(1, selection, false, main, 2, 2, mode, 0);
+            const auto wet = renderFiltered(1, selection, false, main, 2, 2, mode, 100);
+            // Each host block spans several 63-sample internal chunks and a short tail.
+            constexpr int blockSize = 257;
+            const auto mix = renderFiltered(blockSize, selection, false, main, 2, 2, mode, 25);
+            require(mix.size() == dry.size() && mix.size() == wet.size(), "Mix render sizes must match");
+            for (size_t i = 0; i < mix.size(); ++i)
+            {
+                const float expected = 0.75f * dry[i] + 0.25f * wet[i];
+                if (!(std::abs(mix[i] - expected) < 2.0e-6f))
+                {
+                    std::cerr << "Filtered mix 25% at " << (1 << selection) << "x mode=" << mode
+                              << " block=" << i / (2 * blockSize) << " sample=" << i / 2
+                              << " channel=" << i % 2 << " expected " << expected
+                              << " got " << mix[i] << '\n';
+                    std::exit(1);
+                }
+            }
+        }
 }
 
 void testOversampling()
@@ -232,6 +261,7 @@ void testDCBlock()
 int main()
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    testFilteredMix();
     for (int main : {1, 2})
         for (int side : {0, 1, 2})
             for (int out : {1, 2})
